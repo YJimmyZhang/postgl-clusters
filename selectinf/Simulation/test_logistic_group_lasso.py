@@ -158,24 +158,8 @@ def randomization_inference(X, Y, n, p, beta,
     ##              or
     ##              2) we also want inferential results
 
-    def estimate_hess():
-        from sklearn.linear_model import LogisticRegression
-        model_no_intercept = LogisticRegression(fit_intercept=False)
-        model_no_intercept.fit(X, Y)
-        beta_full = np.array(model_no_intercept.coef_).squeeze()
-        #loglike = rr.glm.logistic(X, successes=Y, trials=np.ones(n))
-        # For LASSO, this is the OLS solution on X_{E,U}
-        #beta_full = restricted_estimator(loglike, np.array([True] * p))
-        def pi_hess(x):
-            return np.exp(x) / (1 + np.exp(x)) ** 2
-
-        # Calculation the asymptotic covariance of the MLE
-        W = np.diag(pi_hess(X @ beta_full))
-
-        return X.T @ W @ X * (1 - proportion) / proportion
-
     if not use_iso and hess is None:
-        hess = estimate_hess()
+        hess = 0.25 * (X.T @ X) * (1 - proportion) / proportion
 
     sigma_ = np.std(Y)
     #weights = dict([(i, 0.5) for i in np.unique(groups)])

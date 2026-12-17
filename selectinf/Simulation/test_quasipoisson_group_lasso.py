@@ -134,16 +134,8 @@ def randomization_inference_poisson(X, Y, n, p, beta, groups, hess=None,
     ##              or
     ##              2) we also want inferential results
 
-    def estimate_hess():
-        loglike = rr.glm.poisson(X, counts=Y)
-        # For LASSO, this is the OLS solution on X_{E,U}
-        beta_full = restricted_estimator(loglike, np.array([True] * p))
-        W_H = np.diag(np.exp(X @ beta_full))
-        return X.T @ W_H @ X
-
     if hess is None:
-        print("(MLE Poisson) H estimated with full model")
-        hess = estimate_hess()
+        hess = X.T @ X
 
     sigma_ = np.std(Y)
     # weights = dict([(i, 0.5) for i in np.unique(groups)])
@@ -292,76 +284,20 @@ def randomization_inference(X, Y, n, p, beta, groups, K=None,
     ##              or
     ##              2) we also want inferential results
 
-    def estimate_K():
-        loglike = rr.glm.poisson(X, counts=Y)
-        # For LASSO, this is the OLS solution on X_{E,U}
-        beta_full = restricted_estimator(loglike, np.array([True] * p))
-        W_K = np.diag((Y - np.exp(X @ beta_full)) ** 2)
-        return X.T @ W_K @ X
-
-    def estimate_K_submodel():
-
-        sigma_ = np.std(Y)
-        # weights = dict([(i, 0.5) for i in np.unique(groups)])
-        weights = dict([(i, weight_frac * sigma_ * np.sqrt(2 * np.log(p))) for i in np.unique(groups)])
-
-        loglike = loglike = rr.glm.poisson(X, Y, quadratic=None)
-        quad = rr.identity_quadratic(0,
-                                     0,
-                                     0,
-                                     0)
-        penalty = rr.group_lasso(groups,
-                                 weights=weights,
-                                 lagrange=1.)
-        problem = rr.simple_problem(loglike, penalty)
-
-        # if all groups are size 1, set up lasso penalty and run usual lasso solver... (see existing code)...
-        solve_args = {'tol': 1.e-15, 'min_its': 100}
-        observed_soln = problem.solve(quad, **solve_args)
-
-        W_K_E = np.diag(np.exp(X @ observed_soln))
-        return X.T @ W_K_E @ X
-
-    def estimate_H():
-        loglike = rr.glm.poisson(X, counts=Y)
-        # For LASSO, this is the OLS solution on X_{E,U}
-        beta_full = restricted_estimator(loglike, np.array([True] * p))
-        W_H = np.diag(np.exp(X @ beta_full))
-        return X.T @ W_H @ X
-
-    if K is None:
-        # print("(MLE) K estimated with full model")
-        K = estimate_K()
-        K_sub = estimate_K_submodel()
-        H = estimate_H()
-        print("K_sub norm", np.linalg.norm(K_sub, 'fro'))
-        print("K norm", np.linalg.norm(K, 'fro'))
-        print("K-K_sub norm", np.linalg.norm(K-K_sub, 'fro'))
-
-    def estimate_hess():
-        loglike = rr.glm.poisson(X, counts=Y)
-        # For LASSO, this is the OLS solution on X_{E,U}
-        beta_full = restricted_estimator(loglike, np.array([True] * p))
-        W_H = np.diag(np.exp(X @ beta_full))
-        return X.T @ W_H @ X
-    hess = estimate_hess()
+    # Randomize using the null working Hessian, independently of the score covariance.
+    hess = X.T @ X
 
     sigma_ = np.std(Y)
     # weights = dict([(i, 0.5) for i in np.unique(groups)])
     weights = dict([(i, weight_frac * sigma_ * np.sqrt(2 * np.log(p))) for i in np.unique(groups)])
 
-    randomizer_scale = 1.
     conv = group_lasso_quasi.quasipoisson(X=X,
                                           counts=Y,
                                           groups=groups,
                                           weights=weights,
                                           useJacobian=True,
                                           ridge_term=0.,
-                                          # perturb=np.zeros(p),
-                                          # cov_rand=K_sub
-                                          cov_rand=hess
-                                          # randomizer_scale=randomizer_scale * sigma_
-                                          )
+                                          cov_rand=hess)
 
     signs, _ = conv.fit()
     nonzero = (signs != 0)
@@ -413,30 +349,14 @@ def randomization_inference(X, Y, n, p, beta, groups, K=None,
 
         coverage = (beta_target > intervals[:, 0]) * (beta_target < intervals[:, 1])
 
-        def true_K_H(beta_true):
-            W_K = np.diag((Y - np.exp(X[:,nonzero] @ beta_true)) ** 2)
-            W_H = np.diag(np.exp(X[:,nonzero] @ beta_true))
-
-            return X[:,nonzero].T @ W_K @ X[:,nonzero], X[:,nonzero].T @ W_H @ X[:,nonzero]
-
-        """KEE_true, HEE_true = true_K_H(beta_target)
-        print("K, H, beta_MLE estimation checking for randomized MLE:")
-        print("K_EE norm", np.linalg.norm(KEE_true, 'fro'))
-        print("H_EE norm", np.linalg.norm(HEE_true, 'fro'))
-        print("H_EE-KEE norm", np.linalg.norm(HEE_true-KEE_true, 'fro'))
-        print("H_EE_inv -cov_target norm",
-              np.linalg.norm(np.linalg.inv(HEE_true) - np.linalg.inv(HEE_true) @ KEE_true @ np.linalg.inv(HEE_true), 'fro'))
-        K_EE_hat = cov_score[nonzero,nonzero]
-        H_EE_hat = conv._hessian
-        print("K_EE_hat norm", np.linalg.norm(K_EE_hat, 'fro'))
-        print("H_EE_hat norm", np.linalg.norm(, 'fro'))"""
-
-        K_hat_sub = conv.K
-        K_hat_full = conv.K_full
-        H_hat = conv.hessian
+        # Retain the full-model score covariance diagnostic in the return tuple.
+        if K is None:
+            beta_full = restricted_estimator(conv.loglike, np.ones(p, dtype=bool))
+            residuals = Y - np.exp(X @ beta_full)
+            K = X.T @ (X * residuals[:, None])
 
         return coverage, (intervals[:, 1] - intervals[:, 0]), beta_target, nonzero, \
-               intervals[:, 0], intervals[:, 1], K_hat_sub, K_hat_full, H_hat
+               intervals[:, 0], intervals[:, 1], conv.K, K, conv.hessian
 
     return None, None, None, None, None, None, None, None, None
 
@@ -724,7 +644,7 @@ def test_comparison_quasipoisson_group_lasso(n=500,
 
                 if not noselection:
                     # MLE inference
-                    coverage, length, beta_target, nonzero, conf_low, conf_up = \
+                    coverage, length, beta_target, nonzero, conf_low, conf_up, *_ = \
                         randomization_inference(X=X, Y=Y, n=n, p=p, beta=beta, groups=groups, K=K)
 
                     noselection = (coverage is None)
