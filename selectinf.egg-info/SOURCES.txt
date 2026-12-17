@@ -25,6 +25,7 @@ selectinf/Simulation/test_group_lasso_simulation.py
 selectinf/Simulation/test_logistic_group_lasso.py
 selectinf/Simulation/test_poisson_group_lasso.py
 selectinf/Simulation/test_quasipoisson_group_lasso.py
+selectinf/Simulation/vary_p.py
 selectinf/Tests/__init__.py
 selectinf/Utils/__init__.py
 selectinf/Utils/affine.py
