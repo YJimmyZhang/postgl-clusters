@@ -372,7 +372,7 @@ def solve_barrier_affine_jacobian_py(conjugate_arg,
             p3 = - jacobian_grad_hess(gs, C, active_dirs)[1]
         else:
             p3 = 0
-        p4 = 1. / (con_offset - con_linear.dot(gs))
+        p4 = con_linear.T.dot(1. / (con_offset - con_linear.dot(gs)))
         return p1 + p2 + p3 + p4
 
     def barrier_hessian(gs):  # contribution of barrier and jacobian to hessian
