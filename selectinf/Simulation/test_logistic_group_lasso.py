@@ -261,16 +261,8 @@ def randomization_inference_fast(X, Y, n, p, beta, groups, proportion = 0.5,
     ## but inference is carried out as if data carving were intended
     ## The two inference approaches are asymptotically the same
     def estimate_hess():
-        loglike = rr.glm.logistic(X, successes=Y, trials=np.ones(n))
-        # For LASSO, this is the OLS solution on X_{E,U}
-        beta_full = restricted_estimator(loglike, np.array([True] * p))
-        def pi_hess(x):
-            return np.exp(x) / (1 + np.exp(x)) ** 2
-
-        # Calculation the asymptotic covariance of the MLE
-        W = np.diag(pi_hess(X @ beta_full))
-
-        return X.T @ W @ X * (1 - proportion) / proportion
+        # At beta = 0, the Bernoulli variance is 1/4.
+        return 0.25 * (X.T @ X) * (1 - proportion) / proportion
 
     if hess is None:
         hess = estimate_hess()

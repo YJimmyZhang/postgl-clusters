@@ -448,16 +448,12 @@ def randomization_inference_fast(X, Y, n, p, beta, groups, proportion=0.5, cov_r
     ##              or
     ##              2) we also want inferential results
 
-    if cov_rand is None:
-        def estimate_hess():
-            loglike = rr.glm.poisson(X, counts=Y)
-            # For LASSO, this is the OLS solution on X_{E,U}
-            beta_full = restricted_estimator(loglike, np.array([True] * p))
-            W_H = np.diag(np.exp(X @ beta_full))
-            return X.T @ W_H @ X
+    def estimate_hess():
+        # Use the working Poisson Hessian at beta = 0, without a dispersion multiplier.
+        return X.T @ X
 
-        hess = estimate_hess()
-        cov_rand = hess# * (1 - proportion) / proportion
+    if cov_rand is None:
+        cov_rand = estimate_hess()
 
     sigma_ = np.std(Y)
     # weights = dict([(i, 0.5) for i in np.unique(groups)])

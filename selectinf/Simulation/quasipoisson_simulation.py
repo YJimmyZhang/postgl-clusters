@@ -6,6 +6,7 @@ import sys
 from selectinf.group_lasso_query_quasi import (group_lasso_quasi,
                                                split_group_lasso_quasi)
 
+from selectinf.Simulation import test_quasipoisson_group_lasso as helpers
 from selectinf.Simulation.instance import (quasi_poisson_group_instance)
 
 
@@ -164,6 +165,37 @@ def comparison_quasipoisson_group_lasso_vary_s(n=1000,
     colnames = ['Index'] + ['target'] + ['LCB'] + ['UCB'] + ['TP'] + ['sparsity size'] + ['F1'] + ['Method']
     confint_df.columns = colnames
     confint_df.to_csv('quasipois_CI_vary_sparsity' + str(range.start) + '_' + str(range.stop) + '.csv', index=False)
+
+def _paired_run(s, seed):
+    np.random.seed(seed)
+    groups = np.arange(25).repeat(4)
+    X, Y, beta = quasi_poisson_group_instance(
+        n=1000, p=100, signal=np.sqrt(0.2 * np.log(100)), sgroup=s,
+        groups=groups, ndiscrete=10, nlevels=5, sdiscrete=s-3,
+        equicorrelated=False, rho=0.3, phi=1.5, random_signs=True,
+        center=False, scale=True)[:3]
+    state = np.random.get_state()
+    H0 = X.T @ X
+    loss = helpers.rr.glm.poisson(X, counts=Y)
+    beta_full = helpers.restricted_estimator(loss, np.ones(X.shape[1], dtype=bool))
+    H_full = X.T @ np.diag(np.exp(X @ beta_full)) @ X
+    for method, cov in [('Full Hessian', H_full), ('Null Hessian', None),
+                        ('Null score (known φ)', 1.5 * H0)]:
+        np.random.set_state(state)
+        covered, lengths, _, selected, _, _ = randomization_inference_fast(
+            X=X, Y=Y, n=len(Y), p=X.shape[1], beta=beta, groups=groups,
+            proportion=0.5, cov_rand=cov, level=0.90)
+        row = dict(s=s, seed=seed, method=method, selected=0)
+        if covered is not None:
+            row.update(coverage=covered.mean(), length=lengths.mean(),
+                       selected=selected.sum(), f1=calculate_F1_score(beta, selected))
+        yield row
+
+def compare_quasipoisson_randomization(runs=50):
+    """Compare the default and two reference covariances on paired tutorial draws."""
+    return pd.DataFrame(row for s in (5, 8, 10) for seed in range(runs)
+                        for row in _paired_run(s, seed))
+
 
 if __name__ == '__main__':
     argv = sys.argv
