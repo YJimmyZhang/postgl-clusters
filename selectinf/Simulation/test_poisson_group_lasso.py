@@ -103,16 +103,8 @@ def randomization_inference(X, Y, n, p, beta, groups, hess=None,
     ##              1) we only need the solver's output
     ##              or
     ##              2) we also want inferential results
-    def estimate_hess():
-        loglike = rr.glm.poisson(X, counts=Y)
-        # For LASSO, this is the OLS solution on X_{E,U}
-        beta_full = restricted_estimator(loglike, np.array([True] * p))
-        W_H = np.diag(np.exp(X @ beta_full))
-        return X.T @ W_H @ X
-
     if hess is None:
-        print("(MLE Poisson) H estimated with full model")
-        hess = estimate_hess()
+        hess = X.T @ X
 
     sigma_ = np.std(Y)
     # weights = dict([(i, 0.5) for i in np.unique(groups)])
@@ -177,14 +169,10 @@ def randomization_inference_fast(X, Y, n, p, beta, groups, proportion, hess=None
     ##              2) we also want inferential results
 
     def estimate_hess():
-        loglike = rr.glm.poisson(X, counts=Y)
-        # For LASSO, this is the OLS solution on X_{E,U}
-        beta_full = restricted_estimator(loglike, np.array([True] * p))
-        W_H = np.diag(np.exp(X @ beta_full))
-        return X.T @ W_H @ X * (1 - proportion) / proportion
+        # At beta = 0, the Poisson mean is 1.
+        return (X.T @ X) * (1 - proportion) / proportion
 
     if hess is None:
-        # print("(MLE Poisson) H estimated with full model")
         hess = estimate_hess()
 
     sigma_ = np.std(Y)

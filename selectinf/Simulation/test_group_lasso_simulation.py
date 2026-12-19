@@ -174,7 +174,6 @@ def randomization_inference(X, Y, n, p, beta, groups, hess=None,
                             randomizer_scale=1.,
                             weight_frac=1.25, level=0.9, solve_only = False):
 
-    hess = X.T @ X
     ## solve_only: bool variable indicating whether
     ##              1) we only need the solver's output
     ##              or
@@ -188,6 +187,8 @@ def randomization_inference(X, Y, n, p, beta, groups, hess=None,
     else:
         dispersion = sigma_ ** 2
 
+    if hess is None:
+        hess = dispersion * (X.T @ X)
     sigma_ = np.sqrt(dispersion)
 
     #weights = dict([(i, 0.5) for i in np.unique(groups)])
@@ -198,7 +199,7 @@ def randomization_inference(X, Y, n, p, beta, groups, hess=None,
                                 groups=groups,
                                 weights=weights,
                                 useJacobian=True,
-                                randomizer_scale=hess)
+                                cov_rand=hess)
 
     signs, _ = conv.fit()
     nonzero = (signs != 0)
@@ -246,7 +247,6 @@ def randomization_inference(X, Y, n, p, beta, groups, hess=None,
 def randomization_inference_fast(X, Y, n, p, beta, proportion,
                                  groups, hess=None, weight_frac=1.25, level=0.9):
 
-    hess = X.T @ X * (1 - proportion) / proportion
     ## Use split group lasso to solve the hessian-randomized MLE problem efficiently
     ## Selection is consistent with the MLE method with the hessian randomization covariance
     ## but inference is carried out as if data carving were intended
@@ -259,6 +259,7 @@ def randomization_inference_fast(X, Y, n, p, beta, proportion,
     else:
         dispersion = sigma_ ** 2
 
+    hess = dispersion * (X.T @ X) * (1 - proportion) / proportion
     sigma_ = np.sqrt(dispersion)
 
     #weights = dict([(i, 0.5) for i in np.unique(groups)])

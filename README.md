@@ -1,7 +1,7 @@
 # PoSI-GroupLASSO
 Post-selection Inference for Group Lasso Penalized M-Estimators
 
-This is a fork of [yiling-h/PoSI-GroupLASSO](https://github.com/yiling-h/PoSI-GroupLASSO). The code is unchanged. The original no longer installs with current package versions, so I pinned the setup to the versions it was developed with. See [Changes](#changes) below.
+This is a fork of [yiling-h/PoSI-GroupLASSO](https://github.com/yiling-h/PoSI-GroupLASSO), synced with the authors' `pysi` branch (December 2026 fixes included). The code is unchanged. The original no longer installs with current package versions, so I pinned the setup to the versions it was developed with. See [Changes](#changes) below.
 
 ## Installation
 Tested on macOS with Python 3.10.
@@ -41,6 +41,15 @@ No changes to the code. Only the setup:
 - **`regreg` installed with `--no-build-isolation`.** It needs Cython to build but doesn't list it as a build requirement, so Cython is installed first.
 - **Added `seaborn` and `matplotlib`.** They are imported but were missing from `requirements.txt`.
 - **Added `requirements-working.txt`** with the exact package versions I used, including `regreg` at commit `beb3630`.
+## Jupyter Notebook
+To run the notebooks in `selectinf/Replicability/`:
+
+```bash
+uv pip install -e . jupyter ipykernel
+python -m ipykernel install --user --name env3 --display-name "Python (env3)"
+```
+
+The notebooks expect a kernel named `env3`. The authors' installation tutorial is at `selectinf/Replicability/replication_tutorial.ipynb`.
 
 ## Potential Issues & Solutions
 1. We used the Poisson regression functionality in `regreg` to solve for certain parameters in simulations for Poisson regression. The original `regreg` code requires integer responses, which may not be the case in our simulation setup. In these cases `regreg` stops with an error asking for an integer response. This can be solved by commenting out lines 1048 and 1049 in `.venv/lib/python3.10/site-packages/regreg/smooth/glm.py`.
